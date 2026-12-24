@@ -1,5 +1,8 @@
+import math
+import os
 import warnings
 
+import torch
 import torch.optim as optim
 from accelerate import Accelerator
 from torch.utils.data import DataLoader
@@ -36,11 +39,12 @@ def train():
 
     train_dataset = get_data(train_dir, opt.MODEL.INPUT, opt.MODEL.TARGET, 'train', opt.TRAINING.ORI,
                              {'w': opt.TRAINING.PS_W, 'h': opt.TRAINING.PS_H})
-    trainloader = DataLoader(dataset=train_dataset, batch_size=opt.OPTIM.BATCH_SIZE, shuffle=True, num_workers=16,
+    num_workers = int(getattr(opt.TRAINING, 'NUM_WORKERS', 2))
+    trainloader = DataLoader(dataset=train_dataset, batch_size=opt.OPTIM.BATCH_SIZE, shuffle=True, num_workers=num_workers,
                              drop_last=False, pin_memory=True)
     val_dataset = get_data(val_dir, opt.MODEL.INPUT, opt.MODEL.TARGET, 'test', opt.TRAINING.ORI,
                            {'w': opt.TRAINING.PS_W, 'h': opt.TRAINING.PS_H})
-    testloader = DataLoader(dataset=val_dataset, batch_size=1, shuffle=False, num_workers=8, drop_last=False,
+    testloader = DataLoader(dataset=val_dataset, batch_size=1, shuffle=False, num_workers=num_workers, drop_last=False,
                             pin_memory=True)
 
     # Model & Loss
@@ -64,6 +68,8 @@ def train():
     # training
     for epoch in range(start_epoch, opt.OPTIM.NUM_EPOCHS + 1):
         model.train()
+        running_loss = 0.0
+        n_batches = 0
 
         for _, data in enumerate(tqdm(trainloader, disable=not accelerator.is_local_main_process)):
             # get the inputs; data is a list of [target, input, filename]
@@ -78,12 +84,21 @@ def train():
             loss_ssim = 1 - structural_similarity_index_measure(res, tar, data_range=1)
 
             train_loss = loss_psnr + 0.2 * loss_ssim
+            if not torch.isfinite(train_loss):
+                raise RuntimeError('Non-finite training loss at epoch {}: {}'.format(epoch, train_loss.item()))
 
             # backward
             accelerator.backward(train_loss)
             optimizer_b.step()
 
+            running_loss += train_loss.item()
+            n_batches += 1
+
         scheduler_b.step()
+        mean_train_loss = running_loss / max(n_batches, 1)
+        if accelerator.is_local_main_process:
+            print('epoch: {}, train_loss: {}, finite: {}'.format(
+                epoch, mean_train_loss, math.isfinite(mean_train_loss)))
 
         # testing
         if epoch % opt.TRAINING.VAL_AFTER_EVERY == 0:

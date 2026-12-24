@@ -5,7 +5,8 @@ MODEL:
   INPUT: 'vis'
   TARGET: 'ir'
 
-# Optimization arguments.
+# Optimization arguments. Keep the repository defaults.
+# Paper uses batch size 1 and 400 epochs; this trial follows the code.
 OPTIM:
   BATCH_SIZE: 16
   NUM_EPOCHS: 300
@@ -19,11 +20,13 @@ TRAINING:
   RESUME: False
   PS_W: 256
   PS_H: 256
-  TRAIN_DIR: '../dataset/VIS-IR/train/' # path to training data
-  VAL_DIR: '../dataset/VIS-IR/test/'     # path to validation data
-  SAVE_DIR: './checkpoints/'          # path to save models and images
+  TRAIN_DIR: './dataset/VIS-IR/train/'
+  VAL_DIR: './dataset/VIS-IR/test/'
+  SAVE_DIR: './checkpoints/'
   ORI: False
+  NUM_WORKERS: 2
 
 TESTING:
-  WEIGHT: './checkpoints/best.pth'
+  WEIGHT: './checkpoints/IR_epoch_1.pth'
   SAVE_IMAGES: True
+  SAVE_DIR: './result/'

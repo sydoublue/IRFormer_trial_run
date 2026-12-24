@@ -29,10 +29,13 @@ In <b>_International Joint Conference on Neural Networks 2024 (IJCNN 2024)_<b>
 ## ⚙️ Usage
 ### Installation
 ```
-git clone https://github.com/CXH-Research/IRFormer.git
-cd IRFormer
+git clone https://github.com/sydoublue/IRFormer_trial_run.git
+cd IRFormer_trial_run
 pip install -r requirements.txt
 ```
+
+On Google Colab, keep the runtime PyTorch build. Do not reinstall `torch==2.2.2`.
+Open `ELEC4848_IRFormer_trial_run.ipynb` and run all cells. The notebook clones this fork, checks the GPU, looks for LLVIP on Drive, then trains a small subset for 2 epochs.
 
 ### Training
 Please first specify TRAIN_DIR, VAL_DIR and SAVE_DIR in section TRAINING in config.yml

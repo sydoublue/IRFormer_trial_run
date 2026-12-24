@@ -25,7 +25,8 @@ def save_checkpoint(state, epoch, model_name, outdir):
 
 
 def load_checkpoint(model, weights):
-    checkpoint = torch.load(weights, map_location=lambda storage, loc: storage.cuda(0))
+    map_location = 'cuda:0' if torch.cuda.is_available() else 'cpu'
+    checkpoint = torch.load(weights, map_location=map_location)
     new_state_dict = OrderedDict()
     for key, value in checkpoint['state_dict'].items():
         if key.startswith('module'):

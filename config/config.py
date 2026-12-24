@@ -82,10 +82,12 @@ class Config(object):
         self._C.TRAINING.PS_W = 512
         self._C.TRAINING.PS_H = 512
         self._C.TRAINING.ORI = False
+        self._C.TRAINING.NUM_WORKERS = 2
 
         self._C.TESTING = CN()
         self._C.TESTING.WEIGHT = None
         self._C.TESTING.SAVE_IMAGES = True
+        self._C.TESTING.SAVE_DIR = 'result'
 
         # Override parameter values from YAML file first, then from override list.
         self._C.merge_from_file(config_yaml)

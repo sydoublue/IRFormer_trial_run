@@ -1,3 +1,4 @@
+import os
 import warnings
 
 warnings.filterwarnings('ignore')
@@ -26,7 +27,8 @@ def test():
 
     val_dataset = get_data(val_dir, opt.MODEL.INPUT, opt.MODEL.TARGET, 'test', opt.TRAINING.ORI,
                            {'w': opt.TRAINING.PS_W, 'h': opt.TRAINING.PS_H})
-    testloader = DataLoader(dataset=val_dataset, batch_size=1, shuffle=False, num_workers=8, drop_last=False,
+    num_workers = int(getattr(opt.TRAINING, 'NUM_WORKERS', 2))
+    testloader = DataLoader(dataset=val_dataset, batch_size=1, shuffle=False, num_workers=num_workers, drop_last=False,
                             pin_memory=True)
 
     # Model & Metrics
@@ -38,19 +40,24 @@ def test():
 
     model.eval()
 
+    save_dir = getattr(opt.TESTING, 'SAVE_DIR', 'result')
+    os.makedirs(save_dir, exist_ok=True)
+
     size = len(testloader)
     stat_psnr = 0
     stat_ssim = 0
     stat_mae = 0
     for _, test_data in enumerate(tqdm(testloader)):
-        # get the inputs; data is a list of [targets, inputs, filename]
+        # get the inputs; data is a list of [input, target, filename]
         inp = test_data[0].contiguous()
         tar = test_data[1]
+        filename = test_data[2][0]
 
         with torch.no_grad():
             res = model(inp)
 
-        save_image(res, os.path.join("result", test_data[3][0]))
+        if opt.TESTING.SAVE_IMAGES:
+            save_image(res, os.path.join(save_dir, filename))
 
         stat_psnr += peak_signal_noise_ratio(res, tar, data_range=1).item()
         stat_ssim += structural_similarity_index_measure(res, tar, data_range=1).item()
@@ -58,7 +65,6 @@ def test():
 
     stat_psnr /= size
     stat_ssim /= size
-    stat_lpips /= size
     stat_mae /= size
 
     print("MAE: {}, PSNR: {}, SSIM: {}".format(stat_mae, stat_psnr, stat_ssim))
