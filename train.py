@@ -55,13 +55,32 @@ def train():
     optimizer_b = optim.AdamW(model.parameters(), lr=opt.OPTIM.LR_INITIAL, betas=(0.9, 0.999), eps=1e-8)
     scheduler_b = optim.lr_scheduler.CosineAnnealingLR(optimizer_b, opt.OPTIM.NUM_EPOCHS, eta_min=opt.OPTIM.LR_MIN)
 
+    start_epoch = 1
+    best_epoch = 1
+    best_psnr = 0
+    last_path = os.path.join(opt.TRAINING.SAVE_DIR, opt.MODEL.SESSION + '_last.pth')
+    metrics_path = os.path.join(opt.TRAINING.SAVE_DIR, 'metrics.csv')
+
+    if opt.TRAINING.RESUME and os.path.exists(last_path):
+        resume_state = load_training_checkpoint(last_path)
+        load_checkpoint(model, last_path)
+        if 'optimizer' in resume_state:
+            optimizer_b.load_state_dict(resume_state['optimizer'])
+        if 'scheduler' in resume_state:
+            scheduler_b.load_state_dict(resume_state['scheduler'])
+        start_epoch = int(resume_state.get('epoch', 0)) + 1
+        best_epoch = int(resume_state.get('best_epoch', start_epoch - 1))
+        best_psnr = float(resume_state.get('best_psnr', 0))
+        if accelerator.is_local_main_process:
+            print('resume from {}, start epoch {}'.format(last_path, start_epoch))
+
     trainloader, testloader = accelerator.prepare(trainloader, testloader)
     model = accelerator.prepare(model)
     optimizer_b, scheduler_b = accelerator.prepare(optimizer_b, scheduler_b)
 
-    start_epoch = 1
-    best_epoch = 1
-    best_psnr = 0
+    if accelerator.is_local_main_process and not os.path.exists(metrics_path):
+        with open(metrics_path, 'w') as f:
+            f.write('epoch,train_loss,mae,psnr,ssim,best_psnr,best_epoch,lr\n')
 
     size = len(testloader)
 
@@ -130,7 +149,24 @@ def train():
                 best_psnr = psnr
                 save_checkpoint({
                     'state_dict': model.state_dict(),
+                    'epoch': epoch,
+                    'best_epoch': best_epoch,
+                    'best_psnr': best_psnr,
                 }, epoch, opt.MODEL.SESSION, opt.TRAINING.SAVE_DIR)
+
+            if accelerator.is_local_main_process:
+                save_last_checkpoint({
+                    'state_dict': model.state_dict(),
+                    'optimizer': optimizer_b.state_dict(),
+                    'scheduler': scheduler_b.state_dict(),
+                    'epoch': epoch,
+                    'best_epoch': best_epoch,
+                    'best_psnr': best_psnr,
+                }, opt.MODEL.SESSION, opt.TRAINING.SAVE_DIR)
+                with open(metrics_path, 'a') as f:
+                    f.write('{},{},{},{},{},{},{},{}\n'.format(
+                        epoch, mean_train_loss, mae, psnr, ssim, best_psnr, best_epoch,
+                        optimizer_b.param_groups[0]['lr']))
 
             accelerator.log({
                 "PSNR": psnr,

@@ -35,7 +35,8 @@ pip install -r requirements.txt
 ```
 
 On Google Colab, keep the runtime PyTorch build. Do not reinstall `torch==2.2.2`.
-Open `ELEC4848_IRFormer_trial_run.ipynb` and run all cells. The notebook clones this fork, checks the GPU, looks for LLVIP on Drive, then trains a small subset for 2 epochs.
+Open `ELEC4848_IRFormer_trial_run.ipynb` for the 2-epoch subset trial.
+Open `ELEC4848_IRFormer_full_llvip.ipynb` for full LLVIP training with the code defaults.
 
 ### Training
 Please first specify TRAIN_DIR, VAL_DIR and SAVE_DIR in section TRAINING in config.yml

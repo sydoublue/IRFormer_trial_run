@@ -186,6 +186,8 @@ def main():
     parser.add_argument('--train-pairs', type=int, default=100)
     parser.add_argument('--test-pairs', type=int, default=20)
     parser.add_argument('--seed', type=int, default=3407)
+    parser.add_argument('--full', action='store_true',
+                        help='Use the official full LLVIP train/test split.')
     args = parser.parse_args()
 
     search_roots = args.search_root or ['/content/drive/MyDrive']
@@ -224,13 +226,18 @@ def main():
     if not train_names or not test_names:
         raise SystemExit('Found LLVIP, but paired filenames are missing.')
 
-    rng = random.Random(args.seed)
-    train_subset = train_names[:]
-    test_subset = test_names[:]
-    rng.shuffle(train_subset)
-    rng.shuffle(test_subset)
-    train_subset = sorted(train_subset[: min(args.train_pairs, len(train_subset))])
-    test_subset = sorted(test_subset[: min(args.test_pairs, len(test_subset))])
+    if args.full:
+        train_subset = train_names[:]
+        test_subset = test_names[:]
+        print('using full official split')
+    else:
+        rng = random.Random(args.seed)
+        train_subset = train_names[:]
+        test_subset = test_names[:]
+        rng.shuffle(train_subset)
+        rng.shuffle(test_subset)
+        train_subset = sorted(train_subset[: min(args.train_pairs, len(train_subset))])
+        test_subset = sorted(test_subset[: min(args.test_pairs, len(test_subset))])
 
     out_dir = Path(args.out_dir)
     if out_dir.exists():
@@ -242,9 +249,9 @@ def main():
         extract_pairs(info['root'], train_subset, info['vis_train'], info['ir_train'], out_dir / 'train')
         extract_pairs(info['root'], test_subset, info['vis_test'], info['ir_test'], out_dir / 'test')
 
-    print('subset train pairs:', len(train_subset))
-    print('subset test pairs:', len(test_subset))
-    print('subset dir:', out_dir)
+    print('prepared train pairs:', len(train_subset))
+    print('prepared test pairs:', len(test_subset))
+    print('output dir:', out_dir)
     print('original LLVIP files were not modified')
 
 
