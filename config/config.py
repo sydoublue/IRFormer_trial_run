@@ -83,6 +83,7 @@ class Config(object):
         self._C.TRAINING.PS_H = 512
         self._C.TRAINING.ORI = False
         self._C.TRAINING.NUM_WORKERS = 2
+        self._C.TRAINING.PIN_MEMORY = True
 
         self._C.TESTING = CN()
         self._C.TESTING.WEIGHT = None

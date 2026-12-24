@@ -40,12 +40,13 @@ def train():
     train_dataset = get_data(train_dir, opt.MODEL.INPUT, opt.MODEL.TARGET, 'train', opt.TRAINING.ORI,
                              {'w': opt.TRAINING.PS_W, 'h': opt.TRAINING.PS_H})
     num_workers = int(getattr(opt.TRAINING, 'NUM_WORKERS', 2))
+    pin_memory = bool(getattr(opt.TRAINING, 'PIN_MEMORY', True))
     trainloader = DataLoader(dataset=train_dataset, batch_size=opt.OPTIM.BATCH_SIZE, shuffle=True, num_workers=num_workers,
-                             drop_last=False, pin_memory=True)
+                             drop_last=False, pin_memory=pin_memory)
     val_dataset = get_data(val_dir, opt.MODEL.INPUT, opt.MODEL.TARGET, 'test', opt.TRAINING.ORI,
                            {'w': opt.TRAINING.PS_W, 'h': opt.TRAINING.PS_H})
     testloader = DataLoader(dataset=val_dataset, batch_size=1, shuffle=False, num_workers=num_workers, drop_last=False,
-                            pin_memory=True)
+                            pin_memory=pin_memory)
 
     # Model & Loss
     model = Model()
@@ -107,8 +108,23 @@ def train():
                 raise RuntimeError('Non-finite training loss at epoch {}: {}'.format(epoch, train_loss.item()))
 
             # backward
-            accelerator.backward(train_loss)
-            optimizer_b.step()
+            try:
+                accelerator.backward(train_loss)
+                optimizer_b.step()
+            except RuntimeError as exc:
+                if 'out of memory' in str(exc).lower():
+                    if torch.cuda.is_available():
+                        print('CUDA OOM at epoch {}, batch size {}, allocated {:.2f} GiB, reserved {:.2f} GiB'.format(
+                            epoch,
+                            opt.OPTIM.BATCH_SIZE,
+                            torch.cuda.memory_allocated() / (1024 ** 3),
+                            torch.cuda.memory_reserved() / (1024 ** 3),
+                        ), flush=True)
+                    raise RuntimeError(
+                        'CUDA out of memory during training with batch size {}. '
+                        'Retry with a smaller batch size.'.format(opt.OPTIM.BATCH_SIZE)
+                    ) from exc
+                raise
 
             running_loss += train_loss.item()
             n_batches += 1
